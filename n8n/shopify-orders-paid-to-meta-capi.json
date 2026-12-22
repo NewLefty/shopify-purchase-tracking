@@ -1,0 +1,380 @@
+{
+  "name": "Shopify purchase to Meta CAPI (demo)",
+  "nodes": [
+    {
+      "id": "1dfe8913-adf6-4b12-935b-2a434d614639",
+      "name": "Shopify orders/paid",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "shopify-orders-paid",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "notes": "Shopify Settings > Notifications > Webhooks: Order payment, JSON. rawBody keeps the exact bytes Shopify signed."
+    },
+    {
+      "id": "3210b7ce-26f6-4fb4-b76b-8046951518e1",
+      "name": "Compute Shopify signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "encoding": "base64",
+        "dataPropertyName": "computedHmac"
+      },
+      "notes": "HMAC-SHA256 of the raw body with the Shopify webhook signing key, held in a Crypto credential."
+    },
+    {
+      "id": "5463c46c-efc8-475e-bb40-3ca228e31f9c",
+      "name": "Signed by Shopify?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "af171f31-5b51-404d-a582-5e32e7a0d004",
+              "leftValue": "={{ $('Shopify orders/paid').item.json.headers['x-shopify-hmac-sha256'] }}",
+              "rightValue": "={{ $json.computedHmac }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "6775a2b8-4b3a-471d-9f03-1008e2cde96c",
+              "leftValue": "={{ $('Shopify orders/paid').item.json.headers['x-shopify-shop-domain'] }}",
+              "rightValue": "your-store.myshopify.com",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2cc0fe27-038c-4f6d-a6b1-19ce1758b357",
+      "name": "Reject (401)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1100,
+        420
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "invalid signature",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "03ed3825-6a06-48b7-8d3a-4a12bbfc56ac",
+      "name": "Acknowledge Shopify (200)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "notes": "Answer Shopify right away; it retries if it waits too long."
+    },
+    {
+      "id": "f6696835-12bc-4c74-8509-fd0a54c7c2de",
+      "name": "Hash customer email",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "action": "hash",
+        "type": "SHA256",
+        "binaryData": false,
+        "value": "={{ ($('Shopify orders/paid').item.json.body.email || '').trim().toLowerCase() }}",
+        "encoding": "hex",
+        "dataPropertyName": "emHash"
+      },
+      "notes": "Meta wants the email trimmed, lowercased and SHA-256 hashed. The plain email never leaves n8n."
+    },
+    {
+      "id": "bb1bceae-5f2b-4129-81c5-9013a1b5bfb3",
+      "name": "Build Meta Purchase event",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "options": {
+          "dotNotation": true
+        },
+        "assignments": {
+          "assignments": [
+            {
+              "id": "32793d64-9c06-450d-bb49-fa746bbc68b6",
+              "name": "event.event_name",
+              "value": "Purchase",
+              "type": "string"
+            },
+            {
+              "id": "3157d6a1-d38e-4413-934f-867f1f356918",
+              "name": "event.event_id",
+              "value": "={{ String($('Shopify orders/paid').item.json.body.id) }}",
+              "type": "string"
+            },
+            {
+              "id": "7dcbd2da-d8c4-4c09-b224-cf2c96d0fd8f",
+              "name": "event.event_time",
+              "value": "={{ Math.floor(new Date($('Shopify orders/paid').item.json.body.processed_at || $('Shopify orders/paid').item.json.body.created_at).getTime() / 1000) }}",
+              "type": "number"
+            },
+            {
+              "id": "4206da84-c8c3-49b9-9609-422e56a2f6ed",
+              "name": "event.action_source",
+              "value": "website",
+              "type": "string"
+            },
+            {
+              "id": "26fef583-f71d-47e9-a189-63f26874e433",
+              "name": "event.event_source_url",
+              "value": "={{ 'https://' + $('Shopify orders/paid').item.json.headers['x-shopify-shop-domain'] + '/checkout/thank-you' }}",
+              "type": "string"
+            },
+            {
+              "id": "f48fee18-84c2-4887-95d5-d0b1c8a524e8",
+              "name": "event.user_data.em",
+              "value": "={{ [$json.emHash] }}",
+              "type": "array"
+            },
+            {
+              "id": "6dad97f6-7616-4ab1-a833-bb0a851a9d27",
+              "name": "event.user_data.client_ip_address",
+              "value": "={{ $('Shopify orders/paid').item.json.body.browser_ip }}",
+              "type": "string"
+            },
+            {
+              "id": "331669ee-bc8e-44de-93d0-2bdb8bc91532",
+              "name": "event.user_data.client_user_agent",
+              "value": "={{ $('Shopify orders/paid').item.json.body.client_details?.user_agent }}",
+              "type": "string"
+            },
+            {
+              "id": "3cef3e1b-786b-4f57-bccb-a637a91b4f62",
+              "name": "event.custom_data.currency",
+              "value": "={{ $('Shopify orders/paid').item.json.body.currency }}",
+              "type": "string"
+            },
+            {
+              "id": "8437fc84-5fd0-4daa-9f89-ea061d1c1a9e",
+              "name": "event.custom_data.value",
+              "value": "={{ Number($('Shopify orders/paid').item.json.body.total_price) }}",
+              "type": "number"
+            },
+            {
+              "id": "7b13ba55-6d86-4fe3-99c3-d48754a2526f",
+              "name": "event.custom_data.order_id",
+              "value": "={{ String($('Shopify orders/paid').item.json.body.id) }}",
+              "type": "string"
+            },
+            {
+              "id": "929d13b3-08b7-45a2-b590-48a3bb512f7f",
+              "name": "event.custom_data.content_type",
+              "value": "product",
+              "type": "string"
+            },
+            {
+              "id": "c6c57fbe-1da7-493f-aedc-d117ce96f685",
+              "name": "event.custom_data.content_ids",
+              "value": "={{ $('Shopify orders/paid').item.json.body.line_items.map(l => String(l.product_id)) }}",
+              "type": "array"
+            },
+            {
+              "id": "1e8c1173-ca82-42b7-9854-4aaa7c89e3b6",
+              "name": "event.custom_data.num_items",
+              "value": "={{ $('Shopify orders/paid').item.json.body.line_items.reduce((n, l) => n + l.quantity, 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "3d611819-b2ae-49c0-b488-006ca772e0b2",
+              "name": "test_event_code",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "notes": "event_id is the Shopify order ID, the same eventID the browser pixel sends on the thank-you page, so Meta keeps one Purchase. test_event_code routes events to Events Manager > Test events; clear it to send live events."
+    },
+    {
+      "id": "5a237bdf-54af-40fd-a7ff-72d9abe9e127",
+      "name": "Send to Meta Conversions API",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        200
+      ],
+      "parameters": {
+        "hostUrl": "graph.facebook.com",
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v25.0",
+        "node": "YOUR_DATASET_ID",
+        "edge": "events",
+        "sendBinaryData": false,
+        "options": {
+          "queryParameters": {
+            "parameter": [
+              {
+                "name": "data",
+                "value": "={{ JSON.stringify([$json.event]) }}"
+              },
+              {
+                "name": "test_event_code",
+                "value": "={{ $json.test_event_code }}"
+              }
+            ]
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "notes": "POST /{dataset}/events. Token comes from the Facebook Graph API credential."
+    },
+    {
+      "id": "bca544d0-52e6-41f2-9d72-597ff136eab2",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -40
+      ],
+      "parameters": {
+        "width": 760,
+        "height": 260,
+        "content": "## Shopify purchase to Meta Conversions API (demo)\nBuilt and tested on a Shopify development store with test orders.\n\nShopify sends Order payment webhooks here. n8n checks Shopify's HMAC signature, answers 200, hashes the email and sends a Purchase to Meta with event_id = Shopify order ID. The browser pixel sends the same eventID, so Meta can match the two copies and keep one.\n\nSetup: a Crypto credential holding the Shopify webhook signing secret, a Facebook Graph API credential holding the Conversions API token, your store domain in 'Signed by Shopify?', your dataset ID in 'Send to Meta Conversions API'."
+      }
+    }
+  ],
+  "connections": {
+    "Shopify orders/paid": {
+      "main": [
+        [
+          {
+            "node": "Compute Shopify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Shopify signature": {
+      "main": [
+        [
+          {
+            "node": "Signed by Shopify?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signed by Shopify?": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge Shopify (200)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject (401)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge Shopify (200)": {
+      "main": [
+        [
+          {
+            "node": "Hash customer email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hash customer email": {
+      "main": [
+        [
+          {
+            "node": "Build Meta Purchase event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Meta Purchase event": {
+      "main": [
+        [
+          {
+            "node": "Send to Meta Conversions API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Los_Angeles"
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "name": "Shopify purchase to Meta CAPI (demo)",
+  "name": "Shopify purchase to Meta CAPI",
   "nodes": [
     {
       "id": "1dfe8913-adf6-4b12-935b-2a434d614639",
@@ -244,7 +244,7 @@
           ]
         }
       },
-      "notes": "event_id is the Shopify order ID, the same eventID the browser pixel sends on the thank-you page, so Meta keeps one Purchase. test_event_code routes events to Events Manager > Test events; clear it to send live events."
+      "notes": "event_id is the Shopify order ID, the same eventID the browser pixel sends on the thank-you page, so Meta can match the two copies. Clear test_event_code to send live events."
     },
     {
       "id": "5a237bdf-54af-40fd-a7ff-72d9abe9e127",
@@ -294,7 +294,7 @@
       "parameters": {
         "width": 760,
         "height": 260,
-        "content": "## Shopify purchase to Meta Conversions API (demo)\nBuilt and tested on a Shopify development store with test orders.\n\nShopify sends Order payment webhooks here. n8n checks Shopify's HMAC signature, answers 200, hashes the email and sends a Purchase to Meta with event_id = Shopify order ID. The browser pixel sends the same eventID, so Meta can match the two copies and keep one.\n\nSetup: a Crypto credential holding the Shopify webhook signing secret, a Facebook Graph API credential holding the Conversions API token, your store domain in 'Signed by Shopify?', your dataset ID in 'Send to Meta Conversions API'."
+        "content": "## Shopify purchase to Meta Conversions API\nBuilt on my own Shopify store.\n\nShopify sends Order payment webhooks here. n8n checks Shopify's HMAC signature, answers 200, hashes the email and sends a Purchase to Meta with event_id = Shopify order ID. The browser pixel sends the same eventID, so Meta can match the two copies and keep one.\n\nSetup: a Crypto credential holding the Shopify webhook signing secret, a Facebook Graph API credential holding the Conversions API token, your store domain in 'Signed by Shopify?', your dataset ID in 'Send to Meta Conversions API'."
       }
     }
   ],

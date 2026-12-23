@@ -1,5 +1,5 @@
 // Shopify custom pixel: Google Tag Manager with GA4 ecommerce events.
-// Demo on a Shopify development store. Paste into Settings > Customer events > Add custom pixel.
+// Shopify custom pixel. Paste into Settings > Customer events > Add custom pixel.
 // Pattern follows Shopify's GTM custom pixel tutorial; the ecommerce objects use GA4's field names.
 // Replace GTM-XXXXXXX with the container ID.
 
@@ -8,7 +8,7 @@ const GTM_ID = 'GTM-XXXXXXX';
 window.dataLayer = window.dataLayer || [];
 function gtag() { window.dataLayer.push(arguments); }
 
-// Consent: a dev store demo with no real visitors. A live store must follow its own consent setup.
+// Consent: built on a store with no real visitors. A live store must follow its own consent setup.
 gtag('consent', 'default', {
   ad_storage: 'granted',
   analytics_storage: 'granted',

@@ -1,4 +1,4 @@
-// BEFORE STATE, recreated on purpose on the demo dev store. Do not use.
+// BEFORE STATE, recreated on purpose on my own store. Do not use.
 // A second, hand-added pixel that loads GA4 directly and sends its own purchase
 // with no transaction_id. Alongside the Google Tag Manager pixel, GA4 gets every
 // purchase twice and cannot tell the copies apart, so revenue doubles.

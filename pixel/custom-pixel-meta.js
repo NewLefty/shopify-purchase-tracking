@@ -1,5 +1,5 @@
 // Shopify custom pixel: Meta pixel (browser side).
-// Demo on a Shopify development store. Settings > Customer events > Add custom pixel.
+// Shopify custom pixel. Settings > Customer events > Add custom pixel.
 // The Purchase carries eventID = Shopify order ID. n8n sends the same purchase to the
 // Conversions API with event_id = the same order ID, so Meta keeps one Purchase.
 
